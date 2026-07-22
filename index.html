@@ -66,10 +66,11 @@
 
   /* ---------- top bar ---------- */
   .topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--ground) 88%, transparent);
-    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:9px 12px}
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 12px) 12px 10px}
   .topbar-row{display:flex;align-items:center;gap:8px}
-  .icon-btn{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-    background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-size:18px;flex:0 0 auto;
+  .icon-btn{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-size:19px;flex:0 0 auto;
     transition:background .15s,transform .1s}
   .icon-btn:active{transform:scale(.93)}
   .topbar-mid{flex:1;min-width:0;text-align:center;line-height:1.15}
