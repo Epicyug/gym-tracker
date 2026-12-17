@@ -222,6 +222,30 @@
 
   .empty{padding:60px 24px;text-align:center;color:var(--text-dim)}
   @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  .drawer-foot{max-height:62dvh;overflow-y:auto;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .drawer-foot button{flex:none}
+  [data-tool] span{color:var(--primary);width:16px;text-align:center}
+  [data-tool]::after{content:'›';margin-left:auto;color:var(--text-dim)}
+  #calc{margin:auto;width:min(400px,94vw);max-height:90dvh;padding:16px;border:1px solid var(--line-2);
+    background:var(--surface);color:var(--text);border-radius:18px;box-shadow:var(--shadow);overscroll-behavior:contain}
+  #calc::backdrop{background:#0009}
+  #calc h2,#calc label,#calc section,#calc h3{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  #calc h2{font-size:20px}
+  #calc h3{font-size:14px;color:var(--text-dim);margin:14px 0 6px}
+  #calc label,#calc section{font-size:14px;font-weight:650;margin-top:6px}
+  #calc input,#calc select,#calc button{border-radius:10px;background:var(--surface-2);border:1px solid var(--line);
+    color:inherit;min-height:42px;padding:6px;font:inherit;text-align:center;min-width:42px}
+  #calc input,#calc select{width:46%;font-size:16px}
+  #calc input:invalid{border-color:var(--danger)}
+  #calc output{display:block;text-align:center;font-size:25px;font-weight:800;color:var(--primary);
+    background:var(--ground);padding:14px;border-radius:12px;margin-top:12px;overflow-wrap:anywhere}
+  #calc small{display:block;color:var(--text-dim);line-height:1.45;margin-top:10px}
+  #calc section b{margin-right:auto}
+  #calc section span{width:32px;text-align:center}
+  #calc section button{font-size:20px;color:var(--primary)}
+  #sleeve{display:flex;justify-content:center;align-items:center;height:68px;gap:2px;
+    background:linear-gradient(var(--text-faint),var(--text-dim)) center/100% 8px no-repeat}
+  #sleeve i{width:16px;border-radius:4px;background:var(--primary);border:1px solid var(--ground)}
 </style>
 
 <div class="app">
@@ -259,12 +283,20 @@
   </div>
   <div class="drawer-scroll" id="drawerList"></div>
   <div class="drawer-foot">
+    <button class="foot-btn" data-tool="load"><span aria-hidden="true">⊜</span>Barbell load</button>
+    <button class="foot-btn" data-tool="max"><span aria-hidden="true">↗</span>1-rep max</button>
+    <button class="foot-btn" data-tool="effort"><span aria-hidden="true">⇄</span>RPE / RIR</button>
     <button class="foot-btn" id="unitBtn"><span>⚖︎</span> Weight unit <span class="sub" id="unitVal">kg</span></button>
     <button class="foot-btn" id="exportBtn"><span>⤓</span> Export my data</button>
     <button class="foot-btn" id="importBtn"><span>⤒</span> Import data</button>
     <button class="foot-btn danger" id="resetBtn"><span>⟲</span> Reset current workout</button>
   </div>
 </aside>
+
+<dialog id="calc" aria-labelledby="calcTitle">
+  <h2><span id="calcTitle"></span><button id="closeCalc" aria-label="Close calculator">×</button></h2>
+  <div id="calcBody"></div>
+</dialog>
 
 <div class="timer" id="timer">
   <div><div class="t-lbl">Rest</div><div class="t-time" id="tTime">0:00</div></div>
@@ -521,6 +553,99 @@ function updTimer(){const m=Math.floor(Math.max(0,tRemain)/60),s=Math.max(0,tRem
 function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.12;o.start();setTimeout(()=>{o.frequency.value=1180;},180);setTimeout(()=>{o.stop();a.close();},380);}catch(e){}}
 $('#tStop').onclick=()=>{clearInterval(timerId);$('#timer').classList.remove('show');};
 $('#tPlus').onclick=()=>{tRemain+=15;updTimer();};
+
+// ---------- lifting calculators ----------
+const calc = $('#calc'), panel = $('#calcBody');
+$('#closeCalc').onclick = () => calc.close();
+function field(id, label, hint, min, max, step='any', value=''){
+  return `<label>${label}<input id="${id}" type="number" inputmode="${step===1?'numeric':'decimal'}"
+    min="${min}" max="${max}" step="${step}" placeholder="${hint}" value="${value}"></label>`;
+}
+function readField(id){
+  const input = $('#'+id);
+  return input.validity.valid ? input.valueAsNumber : NaN;
+}
+function showWeight(id, weight){
+  $('#'+id).textContent = Number.isFinite(weight) ? +weight.toFixed(2)+' '+unit : '—';
+}
+function barbell(){
+  const kg = unit==='kg';
+  const plates = kg ? [25,20,15,10,5,2.5,1.25] : [45,35,25,20,15,10,5,2.5];
+  const counts = plates.map(()=>0);
+  panel.innerHTML = field('barWeight','Bar ('+unit+')','Weight',0,1000,'any',kg?20:45)+
+    `<output id="total" aria-label="Total weight"></output><div id="sleeve" aria-hidden="true"></div>
+    <h3>Plates per side<button id="clearPlates">Reset plates</button></h3>`+
+    plates.map((p,i)=>`<section><b>${p} ${unit}</b>
+      <button data-minus="${i}" aria-label="Remove ${p} ${unit} pair">−</button>
+      <span>0</span><button data-plus="${i}" aria-label="Add ${p} ${unit} pair">+</button></section>`).join('');
+  const rows = panel.querySelectorAll('section');
+  function update(){
+    let side = 0, stack = '';
+    plates.forEach((p,i)=>{
+      side += p*counts[i];
+      rows[i].querySelector('span').textContent = counts[i];
+      rows[i].querySelector('[data-minus]').disabled = !counts[i];
+      stack += `<i style="height:${22+40*p/plates[0]}px"></i>`.repeat(counts[i]);
+    });
+    $('#sleeve').innerHTML = stack;
+    const total = readField('barWeight')+2*side;
+    showWeight('total',total);
+    if(Number.isFinite(total)){
+      const other = kg ? total/0.45359237 : total*0.45359237;
+      $('#total').textContent += ' · '+ +other.toFixed(2)+(kg?' lb':' kg');
+    }
+  }
+  rows.forEach((row,i)=>{
+    row.querySelector('[data-minus]').onclick=()=>{counts[i]--;update();};
+    row.querySelector('[data-plus]').onclick=()=>{counts[i]++;update();};
+  });
+  $('#clearPlates').onclick=()=>{counts.fill(0);update();};
+  panel.oninput=update;
+  update();
+}
+const maxFactors = {
+  Epley: r=>1+r/30,
+  Brzycki: r=>36/(37-r),
+  Lander: r=>100/(101.3-2.67123*r),
+  Lombardi: r=>r**0.1,
+  Mayhew: r=>100/(52.2+41.9*Math.exp(-0.055*r))
+};
+function estimate(effort){
+  const reps = id=>field(id,'Reps','1–15',1,15,1);
+  const rating = id=>field(id,'<span class="rating">RPE</span>','0–10',0,10,0.5);
+  panel.innerHTML = (effort ?
+    '<label>Effort<select id="mode"><option>RPE</option><option>RIR</option></select></label><h3>Last set</h3>' :
+    '<label>Formula<select id="formula">'+Object.keys(maxFactors).map(f=>`<option>${f}</option>`).join('')+'</select></label>')+
+    field('liftWeight','Weight ('+unit+')','Weight',0.01,10000)+reps('liftReps')+(effort?rating('lastRating'):'')+
+    '<h3>Estimated 1-rep max</h3><output id="estimatedMax">—</output>'+
+    (effort?'<h3>Next set</h3>'+reps('nextReps')+rating('nextRating')+
+      '<h3>Estimated weight</h3><output id="nextWeight">—</output><small>RPE is perceived exertion. RIR is reps in reserve. This Epley estimate uses RIR = 10 − RPE.</small>':'')+
+    '<small>Estimates are less reliable at higher rep counts.</small>';
+  function update(){
+    const rpe = effort && $('#mode').value==='RPE';
+    const reserve = id=>rpe ? 10-readField(id) : readField(id);
+    const formula = effort ? 'Epley' : $('#formula').value;
+    const factor = r=>r===1 ? 1 : maxFactors[formula](r);
+    const max = readField('liftWeight')*factor(readField('liftReps')+(effort?reserve('lastRating'):0));
+    showWeight('estimatedMax',max);
+    if(effort) showWeight('nextWeight',max/factor(readField('nextReps')+reserve('nextRating')));
+  }
+  if(effort) $('#mode').oninput=()=>{
+    panel.querySelectorAll('.rating').forEach(label=>label.textContent=$('#mode').value);
+    for(const id of ['lastRating','nextRating']){
+      const value=readField(id);
+      $('#'+id).value=Number.isFinite(value)?10-value:'';
+    }
+  };
+  panel.oninput=update;
+}
+document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{
+  $('#calcTitle').textContent=btn.lastChild.textContent;
+  if(btn.dataset.tool==='load') barbell();
+  else estimate(btn.dataset.tool==='effort');
+  calc.showModal();
+  calc.scrollTop=0;
+});
 
 // ---------- drawer ----------
 function buildDrawer(){

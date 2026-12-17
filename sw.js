@@ -1,5 +1,5 @@
 /* Iron & Olive gym tracker — offline service worker */
-const CACHE = 'iron-olive-v4';
+const CACHE = 'iron-olive-v5';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'
