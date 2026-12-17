@@ -593,7 +593,7 @@ $('#themeBtn').onclick=()=>{
 render();
 </script>
 
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
+<script>if('serviceWorker' in navigator){var __reloading=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(__reloading)return;__reloading=true;location.reload();});window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').then(function(reg){reg.update();setInterval(function(){reg.update();},60*60*1000);}).catch(function(){});});}</script>
 
 </body>
 </html>
